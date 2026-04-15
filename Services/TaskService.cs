@@ -1,29 +1,45 @@
-using MongoDB.Driver;
 using TodoApp.API.Models;
 
 namespace TodoApp.API.Services
 {
     public class TaskService
     {
-        private readonly IMongoCollection<TaskItem> _tasks;
+        private static readonly List<TaskItem> _tasks = new List<TaskItem>();
 
-        public TaskService(IConfiguration config)
+        public TaskService()
         {
-            var client = new MongoClient("mongodb://localhost:27017");
-            var database = client.GetDatabase("TodoAppDB");
-            _tasks = database.GetCollection<TaskItem>("Tasks");
+            // Constructor no longer needs IConfiguration as we are in-memory
         }
 
         public async Task<List<TaskItem>> GetAsync() =>
-            await _tasks.Find(_ => true).ToListAsync();
+            await Task.FromResult(_tasks);
 
-        public async Task CreateAsync(TaskItem task) =>
-            await _tasks.InsertOneAsync(task);
+        public async Task CreateAsync(TaskItem task)
+        {
+            task.Id = Guid.NewGuid().ToString();
+            _tasks.Add(task);
+            await Task.CompletedTask;
+        }
 
-        public async Task UpdateAsync(string id, TaskItem task) =>
-            await _tasks.ReplaceOneAsync(x => x.Id == id, task);
+        public async Task UpdateAsync(string id, TaskItem task)
+        {
+            var index = _tasks.FindIndex(x => x.Id == id);
+            if (index != -1)
+            {
+                task.Id = id; // Ensure ID remains consistent
+                _tasks[index] = task;
+            }
+            await Task.CompletedTask;
+        }
 
-        public async Task RemoveAsync(string id) =>
-            await _tasks.DeleteOneAsync(x => x.Id == id);
+        public async Task RemoveAsync(string id)
+        {
+            var task = _tasks.FirstOrDefault(x => x.Id == id);
+            if (task != null)
+            {
+                _tasks.Remove(task);
+            }
+            await Task.CompletedTask;
+        }
     }
 }
